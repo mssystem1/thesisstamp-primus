@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A fixture walkthrough of a ThesisStamp receipt and its Primus proof flow.">
+    <title>ThesisStamp · Reviewer demo</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main>
+      <header class="site-header">
+        <a class="wordmark" href="/">ThesisStamp</a>
+        <span class="fixture">Synthetic fixture</span>
+      </header>
+
+      <section class="intro" aria-labelledby="title">
+        <h1 id="title">A trade thesis,<br>from plan to receipt.</h1>
+        <p>Follow a sample TradingView-style idea through a Base commitment, Primus source evidence, and a paper outcome. This walkthrough uses synthetic data and sends no transactions.</p>
+      </section>
+
+      <section class="plan" aria-labelledby="plan-title">
+        <header>
+          <h2 id="plan-title">BTC / USDT</h2>
+          <p>Sample spot idea · Long · 1 hour</p>
+        </header>
+        <dl>
+          <div><dt>Entry</dt><dd>60,000</dd></div>
+          <div><dt>Stop</dt><dd>59,000</dd></div>
+          <div><dt>Target</dt><dd>62,000</dd></div>
+        </dl>
+      </section>
+
+      <ol class="stages" aria-label="Receipt stages">
+        <li>
+          <h2>Base commitment</h2>
+          <p>The owner opens a verification by registering the original setup hash. The registry records the owner and start time.</p>
+          <span>Fixture · No Base transaction</span>
+        </li>
+        <li>
+          <h2>Primus source proof</h2>
+          <p>The proof binds the source response to the receipt owner, verification ID, and outcome hash. The registry asks the configured Primus verifier to authenticate it.</p>
+          <span>Fixture · No live attestation</span>
+        </li>
+        <li>
+          <h2>Paper outcome</h2>
+          <p>In this example, the price reaches the entry and later reaches the target. Paper calculations use the source response offchain. The registry records the outcome and evidence hashes.</p>
+          <span>Fixture · Target reached</span>
+        </li>
+      </ol>
+
+      <section class="check" aria-labelledby="check-title">
+        <h2 id="check-title">Run the local proof check</h2>
+        <p>From the repository root, run the proof check against the included fixtures. See the README for setup and the live Primus flow.</p>
+        <pre><code>npm run proof:check</code></pre>
+      </section>
+    </main>
+  </body>
+</html>

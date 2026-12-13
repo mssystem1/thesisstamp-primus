@@ -1,0 +1,22 @@
+{
+  "name": "thesisstamp-primus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "demo": "node src/demo.mjs",
+    "test": "node --test",
+    "plan:hash": "node src/cli.mjs plan",
+    "proof:check": "node --env-file-if-exists=.env src/cli.mjs proof"
+  },
+  "dependencies": {
+    "@primuslabs/zktls-core-sdk": "0.3.9",
+    "viem": "2.55.5",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "ganache": "7.9.2",
+    "solc": "0.8.26"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "market": {
+    "venue": "EXAMPLE",
+    "symbol": "BTCUSDT",
+    "instrumentType": "spot",
+    "timeframe": "1H"
+  },
+  "direction": "long",
+  "entry": 60000,
+  "stop": 59000,
+  "target": 62000,
+  "expiresAt": 1893456000000,
+  "costBps": 0
+}

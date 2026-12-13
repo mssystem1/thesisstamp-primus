@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #152922;
+  background: #f7f8f2;
+  line-height: 1.55;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 2.5rem, 68rem); margin: 0 auto; }
+h1, h2, p, dl, dd { margin: 0; }
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding-block: 1.4rem;
+  border-bottom: 1px solid #c8d2c6;
+}
+
+.wordmark { color: inherit; font-weight: 750; text-decoration: none; }
+.fixture { color: #345746; font-size: .82rem; font-weight: 700; }
+.intro { padding-block: clamp(2.5rem, 8vw, 5rem) 2.25rem; }
+.intro h1 {
+  font: 500 clamp(2.6rem, 8vw, 5.1rem)/1.02 Georgia, serif;
+  letter-spacing: -.055em;
+}
+.intro p { margin-top: 1rem; max-width: 36rem; color: #435a4e; }
+
+.plan {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border-radius: .9rem;
+  color: #f8f9ee;
+  background: #17352b;
+}
+.plan h2 { font-size: 1.4rem; }
+.plan p, .plan dt { color: #cadacb; font-size: .88rem; }
+.plan dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+.plan dd { font-size: clamp(1rem, 3vw, 1.5rem); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(1rem, 3vw, 2rem);
+  margin: 2rem 0;
+  padding: 0;
+  list-style: none;
+}
+.stages li { display: flex; flex-direction: column; gap: .55rem; border-top: 2px solid #738d7c; padding-top: .85rem; }
+.stages h2, .check h2 { font-size: 1.15rem; }
+.stages p, .check p { color: #435a4e; }
+.stages span { margin-top: auto; color: #315846; font-size: .82rem; font-weight: 700; }
+
+.check { border-top: 1px solid #c8d2c6; padding-block: 1.5rem 2.5rem; }
+.check p { margin-top: .4rem; }
+.check pre { width: fit-content; max-width: 100%; padding: .65rem .85rem; border-radius: .4rem; background: #e5ece0; overflow: auto; }
+
+@media (max-width: 42rem) {
+  .plan, .stages { grid-template-columns: 1fr; }
+}
