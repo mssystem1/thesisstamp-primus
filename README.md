@@ -2,6 +2,21 @@
 
 ThesisStamp gives a proposed trade an auditable record. A trader commits to a setup on Base, and a later Primus zkTLS attestation authenticates the market data used to evaluate the paper trade. The receipt links the original commitment to the computed outcome.
 
+## System overview
+
+```mermaid
+flowchart LR
+    Plan["Original plan and rules"] -->|setup hash| Base["ThesisStamp registry on Base"]
+    Feed["Authorized exact-market snapshot"] -->|HTTPS disclosure| Primus["Primus Core SDK and attestor"]
+    Base -->|recipient, endpoint and context| Primus
+    Primus -->|signed snapshot| Publisher["Paper evaluator and publisher"]
+    Publisher -->|proof and outcome hash| Base
+    Base -->|scope and signature checks| Verifier["Primus Base verifier"]
+    Base --> Receipt["Public receipt and outcome evidence"]
+```
+
+The registry binds each proof to a specific verification, recipient, market endpoint, and outcome hash. The publisher recalculates the paper result from the signed snapshot before finalization. The receipt uses the resulting commitment and event history for public inspection.
+
 ## What to review
 
 1. The registry records a setup fingerprint and the registering wallet before the observation window begins.
@@ -15,16 +30,36 @@ The outcome calculation runs offchain under an authorized publisher. The proof a
 Requires Node.js 22 or newer.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm test
 npm run demo
 ```
 
 Open `http://127.0.0.1:4173` for the fixture demo. It uses a synthetic setup and evidence. The tests compile the Solidity registry, exercise it against a local signed-proof fixture, and check the SDK request and paper result boundaries. The local workflow needs no credentials.
 
+The [review checks](https://github.com/mssystem1/thesisstamp-primus/actions/workflows/review-checks.yml) run the local tests and plan calldata generation on GitHub Actions. The `vercel.json` configuration serves `public/` as a static fixture preview. [Import the fixture demo into Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmssystem1%2Fthesisstamp-primus)
+
 ## Check a real Primus proof on Base
 
-Create a Primus Core SDK project, use an authorized HTTPS market-data endpoint, and configure the values from `.env.example`. The registry and public publisher address come from the Base mainnet setup being reviewed. The check uses the documented Primus Base verifier. [Primus backend SDK](https://docs.primuslabs.xyz/enterprise/core-sdk/overview/) · [Primus verifier addresses](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
+```mermaid
+sequenceDiagram
+    actor Trader
+    participant Registry as Base registry
+    participant Worker as ThesisStamp proof check
+    participant Primus as Primus Core SDK
+    participant Market as Market evidence endpoint
+    Trader->>Registry: Sign startVerification with setup hash
+    Registry-->>Trader: Emit verificationId
+    Worker->>Registry: Check pending registration and read context
+    Worker->>Market: Read completed observation window
+    Worker->>Primus: Request source proof bound to the context
+    Primus->>Market: Attest the requested HTTPS response
+    Primus-->>Worker: Return attestation
+    Worker->>Worker: Compare outcome from attested snapshot
+    Worker->>Registry: Simulate finalization using the public publisher address
+```
+
+Create a Primus Core SDK project, use an authorized HTTPS market-data endpoint, and configure the values from `.env.example`. Run `npm rebuild @primuslabs/zktls-core-sdk` if the runtime needs the SDK native installation step. The registry and public publisher address come from the Base mainnet setup being reviewed. The check uses the documented Primus Base verifier. [Primus backend SDK](https://docs.primuslabs.xyz/enterprise/core-sdk/overview/) · [Primus verifier addresses](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
 
 Prepare a plan in the format of `fixtures/plan.example.json`. For a live check, choose an expiry within 600 minutes after registration and a market the endpoint supports. This reference implementation uses its own plan fingerprint. The plan command returns the setup hash and the calldata to register it.
 
