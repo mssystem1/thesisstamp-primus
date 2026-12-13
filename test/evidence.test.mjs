@@ -9,7 +9,8 @@ const market = { venue: "EXAMPLE", symbol: "ETHUSD", instrumentType: "spot", tim
 const plan = { market, direction: "long", entry: 100, stop: 95, target: 110, expiresAt: 240_000, costBps: 10 };
 const owner = "0x1111111111111111111111111111111111111111";
 const url = "https://evidence.example/snapshot";
-const context = '{"pulseSetupVerification":"example"}';
+const requestContext = '{"pulseSetupVerification":"example"}';
+const context = '{"algorithmType":"proxytls","pulseSetupVerification":"example"}';
 const sample = marketSnapshot.parse({
   market, from: 60_000, through: 240_000, complete: true, costBps: 10, bars: [
     { start: 60_000, end: 120_000, open: 102, high: 103, low: 100, close: 101 },
@@ -18,7 +19,7 @@ const sample = marketSnapshot.parse({
 });
 const verifiedShape = {
   recipient: owner, request: { url, method: "GET", header: "{}", body: "" },
-  reponseResolve: [{ keyName: "snapshot", parseType: "json", parsePath: "$.snapshot" }],
+  reponseResolve: [{ keyName: "snapshot", parseType: "", parsePath: "$.snapshot" }],
   data: JSON.stringify({ snapshot: sample }),
   attConditions: "", timestamp: 241_000, additionParams: context,
   attestors: [{ attestorAddr: owner, url: "" }], signatures: ["0x" + "ab".repeat(65)],
@@ -38,15 +39,18 @@ test("the SDK request binds the recipient, context and exact disclosure", async 
   const sdk = {
     generateRequestParams(request, selectors, recipient) {
       assert.equal(request.url, url);
-      assert.deepEqual(selectors, verifiedShape.reponseResolve);
+      assert.deepEqual(selectors, [{ keyName: "snapshot", parseType: "json", parsePath: "$.snapshot" }]);
       assert.equal(recipient, owner);
-      return { setAdditionParams(value) { requestedContext = value; } };
+      return {
+        setAdditionParams(value) { requestedContext = value; },
+        setAttMode(mode) { assert.deepEqual(mode, { algorithmType: "proxytls" }); },
+      };
     },
     async startAttestation() { return structuredClone(verifiedShape); },
     verifyAttestation() { return true; },
   };
   const result = await attestMarketSnapshot(sdk, { owner, url, context });
-  assert.equal(requestedContext, context);
+  assert.equal(requestedContext, requestContext);
   assert.deepEqual(result.snapshot, sample);
   assert.equal(result.proof.timestamp, 241_000n);
   async function verifyWith(overrides) {

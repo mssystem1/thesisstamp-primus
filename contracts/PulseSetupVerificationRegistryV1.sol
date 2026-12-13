@@ -65,7 +65,7 @@ contract PulseSetupVerificationRegistryV1 {
         emit VerificationStarted(verificationId, msg.sender, setupHash);
     }
 
-    /// @notice The exact JSON string to pass as Primus additionParams.
+    /// @notice The exact signed context returned by the Primus proxy TLS attestor.
     function attestationContext(bytes32 verificationId, bytes32 outcomeHash) public view returns (string memory) {
         bytes32 binding = keccak256(abi.encode(
             CONTEXT_DOMAIN, block.chainid, address(this), verificationId, outcomeHash, sourceEndpointHash
@@ -76,7 +76,7 @@ contract PulseSetupVerificationRegistryV1 {
             hexBinding[2 * i] = HEX[value >> 4];
             hexBinding[2 * i + 1] = HEX[value & 0x0f];
         }
-        return string.concat('{"pulseSetupVerification":"0x', string(hexBinding), '"}');
+        return string.concat('{"algorithmType":"proxytls","pulseSetupVerification":"0x', string(hexBinding), '"}');
     }
 
     /// @notice Authenticate the source evidence linked to an outcome computed by the publisher.

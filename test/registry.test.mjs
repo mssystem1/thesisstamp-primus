@@ -110,7 +110,7 @@ test("registry accepts authorized, source-scoped attestations and finalizes once
     parseAbiParameters("bytes32, uint256, address, bytes32, bytes32, bytes32"),
     [hash("PULSE_SETUP_VERIFICATION_V1"), BigInt(chain.id), registry.address, verificationId, outcomeHash, hash(endpoint)],
   ));
-  assert.equal(additionParams, JSON.stringify({ pulseSetupVerification: expectedBinding }));
+  assert.equal(additionParams, JSON.stringify({ algorithmType: "proxytls", pulseSetupVerification: expectedBinding }));
 
   const proof = {
     recipient: owner,

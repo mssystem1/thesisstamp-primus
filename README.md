@@ -17,6 +17,8 @@ flowchart LR
 
 The registry binds each proof to a specific verification, recipient, market endpoint, and outcome hash. The publisher recalculates the paper result from the signed snapshot before finalization. The receipt uses the resulting commitment and event history for public inspection.
 
+The Core SDK sends the setup commitment as an additional parameter. The proxy TLS attestor includes `algorithmType: "proxytls"` alongside that commitment in the signed context. The registry checks the complete signed string for this exact verification and outcome.
+
 ## What to review
 
 1. The registry records a setup fingerprint and the registering wallet before the observation window begins.
@@ -74,6 +76,14 @@ npm run proof:check -- fixtures/plan.example.json <verification-id>
 ```
 
 The command validates the pending registration, uses Primus to attest the exact snapshot, recalculates the outcome from the signed response, and simulates `finalizeVerification` using the public publisher address. It performs no transaction broadcast and requires no publisher private key.
+
+## Base mainnet smoke test
+
+The test wallet registered a setup hash, the Core SDK attested a pinned public manifest, and the registry accepted the proof through the official Primus Base verifier. The registry recorded the evidence and outcome hashes. The test input was a public repository manifest. Live TradingView import and licensed market snapshots require a separate end-to-end run.
+
+- [Test registry deployment](https://basescan.org/tx/0x803252b87f5c032a385fe5898aac56693cb95b17438d7cbf80a82b912264a56b)
+- [Wallet-signed setup registration](https://basescan.org/tx/0xbddb8f59a2ce706e0e8216d67ed7a140750c22a132ea34945eca90b733803ef9)
+- [Primus proof publication and finalization](https://basescan.org/tx/0x5a21b9d57a648af81e1a9b56ae3760af32661ce50349b0cd806bb9c915c803e7)
 
 ### Evidence endpoint
 
