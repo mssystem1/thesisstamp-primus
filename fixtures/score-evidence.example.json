@@ -1,0 +1,11 @@
+{
+  "scoreEvidence": {
+    "version": 1,
+    "verificationId": "0xabababababababababababababababababababababababababababababababab",
+    "setupHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "status": "scored",
+    "value": 72,
+    "asOf": "2026-01-01T00:00:00.000Z",
+    "modelVersion": "pulse-terminal-rank-v1"
+  }
+}
