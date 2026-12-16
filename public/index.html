@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="A fixture walkthrough of a ThesisStamp receipt and its Primus proof flow.">
+    <meta name="description" content="A synthetic walkthrough of a frozen PULSE setup rank and its Primus score proof on Base.">
     <title>ThesisStamp · Reviewer demo</title>
     <link rel="stylesheet" href="/styles.css">
   </head>
@@ -15,14 +15,15 @@
       </header>
 
       <section class="intro" aria-labelledby="title">
-        <h1 id="title">A trade thesis,<br>from plan to receipt.</h1>
-        <p>Follow a sample TradingView-style idea through a Base commitment, Primus source evidence, and a paper outcome. This walkthrough uses synthetic data and sends no transactions.</p>
+        <h1 id="title">From setup rank<br>to public receipt.</h1>
+        <p>Follow a sample trade idea from its PULSE Terminal setup rank through a wallet registration and a Primus proof. All values and statuses below are synthetic.</p>
       </section>
 
       <section class="plan" aria-labelledby="plan-title">
         <header>
           <h2 id="plan-title">BTC / USDT</h2>
           <p>Sample spot idea · Long · 1 hour</p>
+          <p class="rank"><strong>84</strong> / 100 · PULSE Terminal setup rank</p>
         </header>
         <dl>
           <div><dt>Entry</dt><dd>60,000</dd></div>
@@ -33,26 +34,35 @@
 
       <ol class="stages" aria-label="Receipt stages">
         <li>
-          <h2>Base commitment</h2>
-          <p>The owner opens a verification by registering the original setup hash. The registry records the owner and start time.</p>
-          <span>Fixture · No Base transaction</span>
+          <h2>Review the setup rank</h2>
+          <p>PULSE compares the published plan with an eligible Terminal strategy using completed market candles. The rank is available before the wallet action.</p>
         </li>
         <li>
-          <h2>Primus source proof</h2>
-          <p>The proof binds the source response to the receipt owner, verification ID, and outcome hash. The registry asks the configured Primus verifier to authenticate it.</p>
-          <span>Fixture · No live attestation</span>
+          <h2>Register the review on Base</h2>
+          <p>The trader signs a transaction that commits to the reviewed setup. Base records the setup hash, wallet owner, and registration time.</p>
         </li>
         <li>
-          <h2>Paper outcome</h2>
-          <p>In this example, the price reaches the entry and later reaches the target. Paper calculations use the source response offchain. The registry records the outcome and evidence hashes.</p>
-          <span>Fixture · Target reached</span>
+          <h2>Verify the frozen score</h2>
+          <p>The backend requests a Primus proof of the public score record. The registry verifies the attestation, and the receipt links to the confirmed Base proof.</p>
         </li>
       </ol>
 
       <section class="check" aria-labelledby="check-title">
-        <h2 id="check-title">Run the local proof check</h2>
-        <p>Run <code>npm test</code> to check the fixtures. The <a href="https://github.com/mssystem1/thesisstamp-primus#check-a-real-primus-proof-on-base">review guide</a> explains how to check a real Primus proof with an authorized market endpoint and a registered Base plan.</p>
-        <pre><code>npm run proof:check</code></pre>
+        <h2 id="check-title">Inspect the score disclosure</h2>
+        <p>Primus attests the frozen rank, its model version and cutoff, and the identifiers that bind it to the Base registration.</p>
+        <details>
+          <summary>Show example score evidence</summary>
+          <dl class="evidence">
+            <div><dt>Schema version</dt><dd>1</dd></div>
+            <div><dt>Verification ID</dt><dd>Synthetic receipt</dd></div>
+            <div><dt>Setup hash</dt><dd>Synthetic commitment</dd></div>
+            <div><dt>Status</dt><dd>Scored</dd></div>
+            <div><dt>Value</dt><dd>84 / 100</dd></div>
+            <div><dt>Model version</dt><dd>pulse-terminal-rank-v1</dd></div>
+            <div><dt>Evidence cutoff</dt><dd><time datetime="2026-12-01T00:00:00.000Z">1 Dec 2026, 00:00 UTC</time></dd></div>
+          </dl>
+        </details>
+        <p><a href="https://github.com/mssystem1/thesisstamp-primus#inspect-a-base-score-proof">Open the technical review guide</a></p>
       </section>
     </main>
   </body>

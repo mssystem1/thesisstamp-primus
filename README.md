@@ -1,35 +1,35 @@
 # ThesisStamp for Primus review
 
-ThesisStamp gives a proposed trade an auditable record. A trader commits to a setup on Base, and a later Primus zkTLS attestation authenticates the market data used to evaluate the paper trade. The receipt links the original commitment to the computed outcome.
+ThesisStamp reviews a published trade idea and shows its PULSE Terminal setup rank when the plan matches an eligible strategy. The trader can register the frozen review on Base. Primus zkTLS then authenticates the public score evidence for that registration, and the receipt links to both Base transactions.
 
 ## System overview
 
 ```mermaid
 flowchart LR
-    Plan["Original plan and rules"] -->|setup hash| Base["ThesisStamp registry on Base"]
-    Feed["Authorized exact-market snapshot"] -->|HTTPS disclosure| Primus["Primus Core SDK and attestor"]
-    Base -->|recipient, endpoint and context| Primus
-    Primus -->|signed snapshot| Publisher["Paper evaluator and publisher"]
-    Publisher -->|proof and outcome hash| Base
-    Base -->|scope and signature checks| Verifier["Primus Base verifier"]
-    Base --> Receipt["Public receipt and outcome evidence"]
+    Idea["Published trade idea"] --> Review["PULSE review and score"]
+    Review -->|Setup hash| Wallet["Trader wallet"]
+    Wallet -->|Register on Base| Registry["ThesisStamp registry"]
+    Review -->|Frozen score record| API["Public HTTPS score evidence"]
+    API -->|Selected scoreEvidence field| Primus["Primus Core SDK and attestor"]
+    Registry -->|Receipt owner and proof context| Primus
+    Primus -->|Signed score record| Publisher["ThesisStamp publisher"]
+    Publisher -->|Proof and score hash| Registry
+    Registry -->|Verify attestation| Verifier["Primus Base verifier"]
+    Registry --> Receipt["Public receipt and transaction links"]
 ```
 
-The registry binds each proof to a specific verification, recipient, market endpoint, and outcome hash. The publisher recalculates the paper result from the signed snapshot before finalization. The receipt uses the resulting commitment and event history for public inspection.
+1. PULSE calculates the rank before the wallet transaction. The rank measures fit with a Terminal strategy using completed market candles. A separate calibrated comparison can use comparable historical paper outcomes where sufficient evidence exists.
+2. The wallet registers the setup hash and anchors the owner and timestamp. The backend exposes the frozen score for that verification ID over HTTPS.
+3. The Primus Core SDK requests an attestation of `$.scoreEvidence` for the registering wallet. The signed context binds the response to the chain, registry, endpoint, verification ID, and score hash. The proxy TLS attestor adds `algorithmType: "proxytls"` to the context.
+4. The publisher checks the signed score against the frozen record and submits the finalization call. The registry checks the binding, calls the Primus Base verifier, and records the evidence and score commitments. The V1 ABI calls the score commitment `outcomeHash`.
 
-The Core SDK sends the setup commitment as an additional parameter. The proxy TLS attestor includes `algorithmType: "proxytls"` alongside that commitment in the signed context. The registry checks the complete signed string for this exact verification and outcome.
+The proof authenticates what the ThesisStamp endpoint disclosed. PULSE calculates the score offchain. Finalization calldata discloses the signed score record and its proof, including the verification ID, setup hash, score, model version, and evidence cutoff. Original source text, chart images, and raw candle data stay outside that payload. Any subsequent paper tracking is an optional application observation.
 
-## What to review
+## Review in a browser
 
-1. The registry records a setup fingerprint and the registering wallet before the observation window begins.
-2. The Primus Core SDK attests the selected market snapshot. The request includes the originating wallet and the registry's context for this verification and outcome.
-3. The paper evaluator applies the published price-touch rules to the signed evidence. The registry calls the Primus verifier, checks the source endpoint and proof context, then records the evidence and outcome hashes.
+The `public/` page is a static walkthrough with a synthetic score, Base registration, and proof status. It needs no credentials, wallet connection, or command line. [Import the fixture demo into Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmssystem1%2Fthesisstamp-primus)
 
-The outcome calculation runs offchain under an authorized publisher. The proof authenticates the source response used by that calculation. The full signed disclosure is visible in finalization calldata, so the endpoint must allow publication of those fields. A paper result measures the registered plan under the stated rules.
-
-## Run locally
-
-Requires Node.js 22 or newer.
+For local development, use Node.js 22 or newer.
 
 ```sh
 npm ci --ignore-scripts
@@ -37,56 +37,38 @@ npm test
 npm run demo
 ```
 
-Open `http://127.0.0.1:4173` for the fixture demo. It uses a synthetic setup and evidence. The tests compile the Solidity registry, exercise it against a local signed-proof fixture, and check the SDK request and paper result boundaries. The local workflow needs no credentials.
+Open `http://127.0.0.1:4173` for the demo. The repo's test suite exercises the proof and registry locally. [Review checks](https://github.com/mssystem1/thesisstamp-primus/actions/workflows/review-checks.yml)
 
-The [review checks](https://github.com/mssystem1/thesisstamp-primus/actions/workflows/review-checks.yml) run the local tests and plan calldata generation on GitHub Actions. The `vercel.json` configuration serves `public/` as a static fixture preview. [Import the fixture demo into Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmssystem1%2Fthesisstamp-primus)
+Validate a synthetic proof against its expected score evidence locally without a wallet or Primus credentials.
+
+```sh
+npm run validate-score -- fixtures/score-proof.example.json fixtures/score-expected.example.json
+```
 
 ## Check a real Primus proof on Base
 
-```mermaid
-sequenceDiagram
-    actor Trader
-    participant Registry as Base registry
-    participant Worker as ThesisStamp proof check
-    participant Primus as Primus Core SDK
-    participant Market as Market evidence endpoint
-    Trader->>Registry: Sign startVerification with setup hash
-    Registry-->>Trader: Emit verificationId
-    Worker->>Registry: Check pending registration and read context
-    Worker->>Market: Read completed observation window
-    Worker->>Primus: Request source proof bound to the context
-    Primus->>Market: Attest the requested HTTPS response
-    Primus-->>Worker: Return attestation
-    Worker->>Worker: Compare outcome from attested snapshot
-    Worker->>Registry: Simulate finalization using the public publisher address
-```
+Use a pending ThesisStamp receipt with a registered setup hash and frozen score. Obtain its verification ID from the public receipt or the Base registration event. The synthetic browser demo cannot create that record.
 
-Create a Primus Core SDK project, use an authorized HTTPS market-data endpoint, and configure the values from `.env.example`. Run `npm rebuild @primuslabs/zktls-core-sdk` if the runtime needs the SDK native installation step. The registry and public publisher address come from the Base mainnet setup being reviewed. The check uses the documented Primus Base verifier. [Primus backend SDK](https://docs.primuslabs.xyz/enterprise/core-sdk/overview/) · [Primus verifier addresses](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
-
-Prepare a plan in the format of `fixtures/plan.example.json`. For a live check, choose an expiry within 600 minutes after registration and a market the endpoint supports. This reference implementation uses its own plan fingerprint. The plan command returns the setup hash and the calldata to register it.
+Configure the review process with the values in `.env.example`. Use the App ID and App Secret from a Primus DApp Developer Hub project for the backend Core SDK. The check uses the registry and the public publisher address and does not require a publisher private key. [Primus backend SDK](https://docs.primuslabs.xyz/enterprise/core-sdk/overview/) · [Primus Base verifier](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
 
 ```sh
-npm run plan:hash -- fixtures/plan.example.json
+npm run proof:check -- <verification-id>
 ```
 
-The owner of a pending verification can register the output with `startVerification` using their Base wallet. After the plan resolves, use the `verificationId` emitted by that transaction with the original plan file.
+The command reads the score evidence and registry, requests the attestation, and simulates finalization. It broadcasts no transaction.
 
-```sh
-npm run proof:check -- fixtures/plan.example.json <verification-id>
-```
+## Inspect a Base score proof
 
-The command validates the pending registration, uses Primus to attest the exact snapshot, recalculates the outcome from the signed response, and simulates `finalizeVerification` using the public publisher address. It performs no transaction broadcast and requires no publisher private key.
+Open a proof link from a confirmed public receipt. Check that the finalization transaction used the expected registry and that its verification ID matches the receipt. Compare the attestation's `scoreEvidence` with the public HTTPS response for that ID. If you have the attestation and expected evidence as local JSON files, use `npm run validate-score -- <proof.json> <score-expected.json>` to check their correspondence. The local validator checks the disclosed data and its binding. The Base verifier checks the attestation onchain.
 
-## Base mainnet smoke test
+### Score evidence endpoint
 
-The test wallet registered a setup hash, the Core SDK attested a pinned public manifest, and the registry accepted the proof through the official Primus Base verifier. The registry recorded the evidence and outcome hashes. The test input was a public repository manifest. Live TradingView import and licensed market snapshots require a separate end-to-end run.
+The registry commits to the normalized HTTPS endpoint without a query string. The request adds `?verificationId=<id>` to `/v1/verify/score-evidence`. The response wraps the frozen record in a top-level `scoreEvidence` property. The Terminal rank uses `version`, `verificationId`, `setupHash`, `status`, `value`, `asOf`, and `modelVersion` with `pulse-terminal-rank-v1`. A calibrated score uses `pulse-verify-calibration-v1` and includes its aggregate return metrics, ranks, and sample sizes. The check validates the record and compares its canonical commitment with the signed response.
+
+## Historical Base mainnet manifest smoke test
+
+In an earlier infrastructure test, a test wallet registered a setup hash and the Core SDK attested a pinned public manifest. The registry accepted the proof through the official Primus Base verifier. These transactions document the manifest smoke test only. This repository includes no observed production score-proof transaction for this walkthrough.
 
 - [Test registry deployment](https://basescan.org/tx/0x803252b87f5c032a385fe5898aac56693cb95b17438d7cbf80a82b912264a56b)
 - [Wallet-signed setup registration](https://basescan.org/tx/0xbddb8f59a2ce706e0e8216d67ed7a140750c22a132ea34945eca90b733803ef9)
-- [Primus proof publication and finalization](https://basescan.org/tx/0x5a21b9d57a648af81e1a9b56ae3760af32661ce50349b0cd806bb9c915c803e7)
-
-### Evidence endpoint
-
-The registry commits to the normalized HTTPS endpoint without a query. The worker requests it with `action=snapshot`, `venue`, `symbol`, `instrumentType`, `timeframe`, `from`, and `until`. The response shape is `{ snapshot: { market, from, through, complete: true, costBps, bars } }`. The `market` object echoes the requested identity, and each bar uses `{ start, end, open, high, low, close }` with Unix milliseconds. Cover the full requested window and applicable trading sessions with completed minute bars. Ambiguous ordering results in an unresolved paper outcome.
-
-This repository contains the registry, Primus integration, paper evaluation, and synthetic demo for technical review. Production adapters, the Terminal scoring engine, and deployment secrets are maintained separately.
+- [Historical Primus manifest proof and finalization](https://basescan.org/tx/0x5a21b9d57a648af81e1a9b56ae3760af32661ce50349b0cd806bb9c915c803e7)

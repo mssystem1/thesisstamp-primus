@@ -16,6 +16,7 @@ import {
   parseEventLogs,
   stringToHex,
 } from "viem";
+import { scoreContext, scoreDigest, scoreRequestUrl } from "../src/primus.mjs";
 
 const registryPath = "contracts/PulseSetupVerificationRegistryV1.sol";
 const mockPath = "test/MockPrimusVerifier.sol";
@@ -46,7 +47,7 @@ async function compile() {
 test("registry accepts authorized, source-scoped attestations and finalizes once", async (t) => {
   const contracts = await compile();
   const chain = {
-    id: 31337,
+    id: 8453,
     name: "Ganache",
     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
     rpcUrls: { default: { http: [] } },
@@ -84,7 +85,7 @@ test("registry accepts authorized, source-scoped attestations and finalizes once
     return receipt.logs;
   }
 
-  const endpoint = "https://www.okx.com/api/v5/market/candles";
+  const endpoint = "https://evidence.example/score-evidence";
   const mock = await deploy(mockPath, "MockPrimusVerifier");
   const registry = await deploy(registryPath, "PulseSetupVerificationRegistryV1", [owner, mock.address, endpoint]);
   const read = (functionName, args) => publicClient.readContract({ ...registry, functionName, args });
@@ -104,19 +105,24 @@ test("registry accepts authorized, source-scoped attestations and finalizes once
   assert.deepEqual(events("VerificationStarted", duplicate), []);
   assert.equal((await read("verifications", [verificationId]))[1], startedAt);
 
-  const outcomeHash = hash("fixture outcome");
+  const scoreEvidence = {
+    version: 1, verificationId, setupHash, status: "scored", value: 72,
+    asOf: "2026-01-01T00:00:00.000Z", modelVersion: "pulse-terminal-rank-v1",
+  };
+  const outcomeHash = scoreDigest(scoreEvidence);
   const additionParams = await read("attestationContext", [verificationId, outcomeHash]);
   const expectedBinding = keccak256(encodeAbiParameters(
     parseAbiParameters("bytes32, uint256, address, bytes32, bytes32, bytes32"),
     [hash("PULSE_SETUP_VERIFICATION_V1"), BigInt(chain.id), registry.address, verificationId, outcomeHash, hash(endpoint)],
   ));
   assert.equal(additionParams, JSON.stringify({ algorithmType: "proxytls", pulseSetupVerification: expectedBinding }));
+  assert.equal(additionParams, scoreContext({ registry: registry.address, endpoint, verificationId, scoreHash: outcomeHash }));
 
   const proof = {
     recipient: owner,
-    request: { url: endpoint + "?instId=BTC-USDT&bar=1H", header: "{}", method: "GET", body: "" },
-    reponseResolve: [{ keyName: "candles", parseType: "json", parsePath: "$.data" }],
-    data: '{"candles":[["1700000000000","1","2","1","1","3"]]}',
+    request: { url: scoreRequestUrl(endpoint, verificationId), header: "{}", method: "GET", body: "" },
+    reponseResolve: [{ keyName: "scoreEvidence", parseType: "json", parsePath: "$.scoreEvidence" }],
+    data: JSON.stringify({ scoreEvidence }),
     attConditions: "",
     timestamp: startedAt * 1000n,
     additionParams,
@@ -149,12 +155,12 @@ test("registry accepts authorized, source-scoped attestations and finalizes once
   }
   await rejectsFinalize("Unauthorized", proof);
   await write(registry, "setPublisher", [publisher, true]);
-  await rejectsFinalize("MOCK_REJECTED", { ...proof, data: '{"candles":[["changed"]]}' });
+  await rejectsFinalize("MOCK_REJECTED", { ...proof, data: JSON.stringify({ scoreEvidence: { ...scoreEvidence, value: 73 } }) });
   await rejectsFinalize("InvalidEvidence", proof, hash("different outcome"));
   await rejectsFinalize("NotPending", proof, outcomeHash, hash("unknown verification"));
   await rejectsFinalize("InvalidEvidence", { ...proof, recipient: publisher });
   await rejectsFinalize("InvalidEvidence", {
-    ...proof, request: { ...proof.request, url: endpoint + "/other?instId=BTC-USDT" },
+    ...proof, request: { ...proof.request, url: scoreRequestUrl(endpoint + "/other", verificationId) },
   });
   assert.equal((await read("verifications", [verificationId]))[2], 0n);
 

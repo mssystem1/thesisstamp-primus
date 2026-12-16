@@ -1,0 +1,8 @@
+{
+  "owner": "0x1111111111111111111111111111111111111111",
+  "registry": "0x2222222222222222222222222222222222222222",
+  "endpoint": "https://evidence.example/score-evidence",
+  "verificationId": "0xabababababababababababababababababababababababababababababababab",
+  "setupHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  "scoreHash": "0x5bf72490e5526d5bf6d4de9bf46f46567e407125bdc839c5b1b4e2ceb3b07e76"
+}

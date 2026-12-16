@@ -1,10 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { createPublicClient, encodeFunctionData, getAddress, http, isAddress, isHash, keccak256, toHex, zeroAddress } from "viem";
 import { base } from "viem/chains";
-import {
-  evaluatePaperObservation, marketUrl, observationWindow, outcomeDigest, planDigest, planSchema, readSnapshot,
-} from "./market.mjs";
-import { attestMarketSnapshot } from "./primus.mjs";
+import { planDigest, planSchema } from "./market.mjs";
+import { attestScore, readScoreEvidence, scoreContext, scoreDigest, scoreRequestUrl, validateScoreProof } from "./primus.mjs";
 import { registryAbi } from "./registry.mjs";
 
 const publicVerifier = "0xCE7cefB3B5A7eB44B59F60327A53c9Ce53B0afdE";
@@ -16,35 +14,35 @@ function required(name) {
   return value;
 }
 
-function marketEndpoint() {
-  const url = new URL(required("VERIFY_MARKET_ENDPOINT"));
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
-    throw new ReviewInputError("The market endpoint must be an HTTPS URL without embedded credentials, query or fragment");
-  }
-  return url.href;
-}
+const readJson = async path => JSON.parse(await readFile(path, "utf8"));
 
 async function main() {
-  const [mode, path, verificationId] = process.argv.slice(2);
-  if (!path || !["plan", "proof"].includes(mode)) {
-    throw new ReviewInputError("Use npm run plan:hash -- <plan.json> or npm run proof:check -- <plan.json> <verification-id>");
+  const [mode, input, expectedPath] = process.argv.slice(2);
+  if (!input || !["plan", "proof", "validate-score"].includes(mode) || (mode === "validate-score" && !expectedPath)) {
+    throw new ReviewInputError("Use npm run plan:hash -- <plan.json>, npm run proof:check -- <verification-id>, or npm run validate-score -- <proof.json> <score-expected.json>");
   }
-  const parsed = planSchema.safeParse(JSON.parse(await readFile(path, "utf8")));
-  if (!parsed.success) throw new ReviewInputError("The plan must match the example JSON and have valid entry, stop and target prices");
-  const plan = parsed.data;
-  const setupHash = planDigest(plan);
+  if (mode === "validate-score") {
+    const { scoreEvidence, scoreHash } = validateScoreProof(await readJson(input), await readJson(expectedPath));
+    console.log(JSON.stringify({ mode: "offline-validation", signatureVerified: false, scoreHash, scoreEvidence }, null, 2));
+    return;
+  }
   if (mode === "plan") {
+    const parsed = planSchema.safeParse(await readJson(input));
+    if (!parsed.success) throw new ReviewInputError("The plan must match the example JSON and have valid entry, stop and target prices");
+    const setupHash = planDigest(parsed.data);
     console.log(JSON.stringify({
       chainId: base.id, setupHash, calldata: encodeFunctionData({ abi: registryAbi, functionName: "startVerification", args: [setupHash] }),
     }, null, 2));
     return;
   }
 
-  if (!isHash(verificationId ?? "")) throw new ReviewInputError("Supply the VerificationStarted event ID from the registration receipt");
+  if (!isHash(input)) throw new ReviewInputError("Supply the VerificationStarted event ID from the registration receipt");
+  const verificationId = input.toLowerCase();
   const registry = required("VERIFY_BASE_REGISTRY");
   const publisher = required("VERIFY_PUBLISHER_ADDRESS");
   if (!isAddress(registry) || !isAddress(publisher)) throw new ReviewInputError("Configure valid Base registry and publisher addresses");
-  const endpoint = marketEndpoint();
+  const endpoint = new URL(required("VERIFY_SCORE_EVIDENCE_URL")).href;
+  const url = scoreRequestUrl(endpoint, verificationId);
   const appId = required("VERIFY_PRIMUS_APP_ID");
   const appSecret = required("VERIFY_PRIMUS_APP_SECRET");
   const chain = createPublicClient({ chain: base, transport: http(process.env.BASE_RPC_URL || "https://mainnet.base.org") });
@@ -55,45 +53,42 @@ async function main() {
     chain.readContract({ address: registry, abi: registryAbi, functionName: "verifications", args: [verificationId] }),
   ]);
   if (getAddress(verifier) !== getAddress(publicVerifier)) throw new ReviewInputError("The registry must use the documented Primus Base verifier");
-  if (expectedEndpoint !== keccak256(toHex(endpoint))) throw new ReviewInputError("The market endpoint does not match the registry");
-  const [owner, startedAt, finalizedAt, registeredHash] = record;
-  if (owner === zeroAddress || finalizedAt !== 0n || registeredHash !== setupHash) {
-    throw new ReviewInputError("The verification must be pending and committed to this review plan hash");
+  if (expectedEndpoint !== keccak256(toHex(endpoint))) throw new ReviewInputError("The score evidence endpoint does not match the registry");
+  const [owner, , finalizedAt, setupHash] = record;
+  if (owner === zeroAddress || finalizedAt !== 0n) {
+    throw new ReviewInputError("The verification must be registered and pending");
   }
 
-  const now = Date.now();
-  const lockedAt = Number(startedAt) * 1_000;
-  if (plan.expiresAt <= lockedAt || plan.expiresAt - lockedAt > 600 * 60_000) {
-    throw new ReviewInputError("The committed tracking window must end within 600 minutes of registration");
+  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new ReviewInputError("The score evidence endpoint did not return a frozen score");
+  const scoreEvidence = readScoreEvidence(await response.json());
+  if (scoreEvidence.verificationId !== verificationId || scoreEvidence.setupHash !== setupHash) {
+    throw new ReviewInputError("The frozen score does not match the onchain registration");
   }
-  const { from, until } = observationWindow(lockedAt, plan.expiresAt, now);
-  if (until <= from) throw new ReviewInputError("Wait for a complete observation interval after registration");
-  const url = marketUrl(endpoint, plan.market, from, until);
-  const outcome = evaluatePaperObservation(plan, await readSnapshot(url), from, until, now);
-  if (!("observedAt" in outcome)) throw new ReviewInputError("The paper outcome is still pending");
-  const outcomeHash = outcomeDigest(verificationId, outcome);
+  const scoreHash = scoreDigest(scoreEvidence);
+  const expected = { owner, registry, endpoint, verificationId, setupHash, scoreHash };
   const context = await chain.readContract({
-    address: registry, abi: registryAbi, functionName: "attestationContext", args: [verificationId, outcomeHash],
+    address: registry, abi: registryAbi, functionName: "attestationContext", args: [verificationId, scoreHash],
   });
+  if (context !== scoreContext(expected)) throw new ReviewInputError("The registry context does not match the V1 score binding");
 
-  console.log("Requesting Primus attestation for the completed paper observation");
   const { PrimusCoreTLS } = await import("@primuslabs/zktls-core-sdk");
   const sdk = new PrimusCoreTLS();
-  await sdk.init(appId, appSecret);
-  const { snapshot, proof } = await attestMarketSnapshot(sdk, { owner, url, context });
-  const signedOutcome = evaluatePaperObservation(plan, snapshot, from, until, now);
-  if (!("observedAt" in signedOutcome) || outcomeDigest(verificationId, signedOutcome) !== outcomeHash) {
-    throw new ReviewInputError("The attested observation produced a different outcome");
+  try {
+    await sdk.init(appId, appSecret, "wasm");
+    const { proof } = await attestScore(sdk, expected);
+    await chain.simulateContract({
+      address: registry, abi: registryAbi, functionName: "finalizeVerification",
+      args: [verificationId, scoreHash, proof], account: publisher,
+    });
+    console.log(JSON.stringify({ mode: "simulation", chainId: base.id, verificationId, scoreHash, scoreEvidence }, null, 2));
+  } finally {
+    await sdk.close().catch(() => undefined);
   }
-  await chain.simulateContract({
-    address: registry, abi: registryAbi, functionName: "finalizeVerification",
-    args: [verificationId, outcomeHash, proof], account: publisher,
-  });
-  console.log(JSON.stringify({ mode: "simulation", chainId: base.id, verificationId, outcomeHash, outcome: signedOutcome }, null, 2));
 }
 
 main().catch(error => {
   console.error(error instanceof ReviewInputError ? error.message
-    : "The check could not complete. Verify the plan file, provider response, SDK credentials and publisher authorization.");
+    : "The check could not complete. Verify the JSON inputs or the score endpoint, SDK credentials and publisher authorization.");
   process.exitCode = 1;
 });

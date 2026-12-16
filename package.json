@@ -8,7 +8,8 @@
     "demo": "node src/demo.mjs",
     "test": "node --test",
     "plan:hash": "node src/cli.mjs plan",
-    "proof:check": "node --env-file-if-exists=.env src/cli.mjs proof"
+    "proof:check": "node --env-file-if-exists=.env src/cli.mjs proof",
+    "validate-score": "node src/cli.mjs validate-score"
   },
   "dependencies": {
     "@primuslabs/zktls-core-sdk": "0.3.9",

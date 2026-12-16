@@ -1,35 +1,106 @@
-import { isAddress } from "viem";
+import { encodeAbiParameters, isAddress, keccak256, toHex } from "viem";
 import { z } from "zod";
-import { marketSnapshot } from "./market.mjs";
 
+const abiHash = z.string().regex(/^0x[0-9a-f]{64}$/);
+const receiptHash = abiHash.refine(value => value !== "0x" + "0".repeat(64));
 const address = z.string().refine(value => isAddress(value));
+const percentile = z.number().int().min(0).max(100);
+const count = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const identity = {
+  version: z.literal(1),
+  verificationId: receiptHash,
+  setupHash: receiptHash,
+  status: z.literal("scored"),
+  value: percentile,
+  asOf: z.string().datetime({ precision: 3 }),
+};
+const scoreSchema = z.discriminatedUnion("modelVersion", [
+  z.object({ ...identity, modelVersion: z.literal("pulse-terminal-rank-v1") }).strict(),
+  z.object({
+    ...identity,
+    modelVersion: z.literal("pulse-verify-calibration-v1"),
+    expectedNetR: z.number().finite(),
+    lossRate: z.number().min(0).max(1),
+    worstDecileNetR: z.number().finite(),
+    sampleSize: count,
+    referenceSize: count,
+    returnRank: percentile,
+    downsideRank: percentile,
+  }).strict(),
+]);
+const envelope = z.object({ scoreEvidence: z.union([z.string(), scoreSchema]) }).strict();
+const selector = { keyName: "scoreEvidence", parseType: "json", parsePath: "$.scoreEvidence" };
 const proofSchema = z.object({
   recipient: address,
-  request: z.object({ url: z.string(), method: z.literal("GET"), header: z.enum(["", "{}"]), body: z.literal("") }),
-  reponseResolve: z.array(z.object({ keyName: z.string(), parseType: z.enum(["", "json"]), parsePath: z.string() })).length(1),
-  data: z.string().min(1).max(95_000),
+  request: z.object({ url: z.string(), method: z.literal("GET"), header: z.enum(["", "{}"]), body: z.literal("") }).strict(),
+  reponseResolve: z.array(z.object({
+    keyName: z.literal(selector.keyName), parseType: z.enum(["", "json"]), parsePath: z.literal(selector.parsePath),
+  }).strict()).length(1),
+  data: z.string().min(1).max(6_000),
   attConditions: z.string(),
-  timestamp: z.number().int().positive(),
+  timestamp: z.number().int().positive().safe(),
   additionParams: z.string(),
-  attestors: z.array(z.object({ attestorAddr: address, url: z.string() })).min(1),
+  attestors: z.array(z.object({ attestorAddr: address, url: z.string() }).strict()).min(1),
   signatures: z.array(z.string().regex(/^0x[\da-f]{130}$/i)).min(1),
-});
-const selector = { keyName: "snapshot", parseType: "json", parsePath: "$.snapshot" };
+}).strict();
+const expectedSchema = z.object({
+  owner: address,
+  registry: address,
+  endpoint: z.string(),
+  verificationId: receiptHash,
+  setupHash: receiptHash,
+  scoreHash: receiptHash,
+}).strict();
+const contextTypes = ["bytes32", "uint256", "address", "bytes32", "bytes32", "bytes32"].map(type => ({ type }));
+const domain = keccak256(toHex("PULSE_SETUP_VERIFICATION_V1"));
 
-export async function attestMarketSnapshot(sdk, { owner, url, context }) {
-  const request = sdk.generateRequestParams({ url, method: "GET", header: {}, body: "" }, [{ ...selector }], owner);
-  request.setAttMode({ algorithmType: "proxytls" });
-  const { pulseSetupVerification } = JSON.parse(context);
-  request.setAdditionParams(JSON.stringify({ pulseSetupVerification }));
-  const proof = proofSchema.parse(await sdk.startAttestation(request, 90_000));
-  if (!sdk.verifyAttestation(proof)) throw new Error("The SDK rejected the Primus attestation signature");
-  const disclosed = proof.reponseResolve[0];
-  if (proof.recipient.toLowerCase() !== owner.toLowerCase() || proof.request.url !== url ||
-    proof.additionParams !== context || disclosed.keyName !== selector.keyName ||
-    disclosed.parsePath !== selector.parsePath) {
-    throw new Error("The attestation does not match the requested market evidence");
+export function readScoreEvidence(value) {
+  const { scoreEvidence } = envelope.parse(value);
+  return scoreSchema.parse(typeof scoreEvidence === "string" ? JSON.parse(scoreEvidence) : scoreEvidence);
+}
+
+export function scoreDigest(scoreEvidence) {
+  return keccak256(toHex(JSON.stringify(scoreSchema.parse(scoreEvidence))));
+}
+
+export function scoreRequestUrl(endpoint, verificationId) {
+  const url = new URL(endpoint);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || url.href !== endpoint) {
+    throw new Error("The score evidence endpoint must be a canonical HTTPS URL without credentials, query or fragment");
   }
-  const payload = JSON.parse(proof.data);
-  const snapshot = marketSnapshot.parse(typeof payload.snapshot === "string" ? JSON.parse(payload.snapshot) : payload.snapshot);
-  return { snapshot, proof: { ...proof, timestamp: BigInt(proof.timestamp) } };
+  url.searchParams.set("verificationId", verificationId);
+  return url.href;
+}
+
+export function scoreContext({ registry, endpoint, verificationId, scoreHash }) {
+  const binding = keccak256(encodeAbiParameters(contextTypes, [
+    domain, 8453n, registry, verificationId, scoreHash, keccak256(toHex(endpoint)),
+  ]));
+  return JSON.stringify({ algorithmType: "proxytls", pulseSetupVerification: binding });
+}
+
+export function validateScoreProof(input, expectation) {
+  const expected = expectedSchema.parse(expectation);
+  const proof = proofSchema.parse(input);
+  const scoreEvidence = readScoreEvidence(JSON.parse(proof.data));
+  const scoreHash = scoreDigest(scoreEvidence);
+  if (proof.recipient.toLowerCase() !== expected.owner.toLowerCase() ||
+    proof.request.url !== scoreRequestUrl(expected.endpoint, expected.verificationId) ||
+    proof.additionParams !== scoreContext(expected) || scoreEvidence.verificationId !== expected.verificationId ||
+    scoreEvidence.setupHash !== expected.setupHash || scoreHash !== expected.scoreHash) {
+    throw new Error("The score proof does not match the expected recipient, request, registry binding or score commitment");
+  }
+  return { proof: { ...proof, timestamp: BigInt(proof.timestamp) }, scoreEvidence, scoreHash };
+}
+
+export async function attestScore(sdk, expected) {
+  const url = scoreRequestUrl(expected.endpoint, expected.verificationId);
+  const request = sdk.generateRequestParams({ url, method: "GET", header: {}, body: "" }, [{ ...selector }], expected.owner);
+  request.setAttMode({ algorithmType: "proxytls" });
+  const { pulseSetupVerification } = JSON.parse(scoreContext(expected));
+  request.setAdditionParams(JSON.stringify({ pulseSetupVerification }));
+  const input = await sdk.startAttestation(request, 90_000);
+  const validated = validateScoreProof(input, expected);
+  if (!sdk.verifyAttestation(input)) throw new Error("The SDK rejected the Primus attestation signature");
+  return validated;
 }

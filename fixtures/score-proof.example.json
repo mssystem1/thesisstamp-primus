@@ -1,0 +1,29 @@
+{
+  "recipient": "0x1111111111111111111111111111111111111111",
+  "request": {
+    "url": "https://evidence.example/score-evidence?verificationId=0xabababababababababababababababababababababababababababababababab",
+    "header": "{}",
+    "method": "GET",
+    "body": ""
+  },
+  "reponseResolve": [
+    {
+      "keyName": "scoreEvidence",
+      "parseType": "",
+      "parsePath": "$.scoreEvidence"
+    }
+  ],
+  "data": "{\"scoreEvidence\":{\"version\":1,\"verificationId\":\"0xabababababababababababababababababababababababababababababababab\",\"setupHash\":\"0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"status\":\"scored\",\"value\":72,\"asOf\":\"2026-01-01T00:00:00.000Z\",\"modelVersion\":\"pulse-terminal-rank-v1\"}}",
+  "attConditions": "",
+  "timestamp": 1767225600000,
+  "additionParams": "{\"algorithmType\":\"proxytls\",\"pulseSetupVerification\":\"0xdceea0e576cef5e557d5070bd52e85351a1d91f1a9283fe873921298a7fab4ef\"}",
+  "attestors": [
+    {
+      "attestorAddr": "0x3333333333333333333333333333333333333333",
+      "url": ""
+    }
+  ],
+  "signatures": [
+    "0xababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+  ]
+}
