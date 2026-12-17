@@ -18,12 +18,12 @@ flowchart LR
     Registry --> Receipt["Public receipt and transaction links"]
 ```
 
-1. PULSE calculates the score before the wallet transaction. Missing controls lower the score. Where exact-market history supports a PULSE Terminal match, that match contributes strategy-fit points.
+1. PULSE calculates the score before the wallet transaction. The review page shows the current step and elapsed time, then displays the score, source description, and registration controls together. Missing controls lower the score. Where exact-market history supports a PULSE Terminal match, that match contributes strategy-fit points.
 2. The user inspects the exact review JSON and their wallet pays Base gas to register its Keccak-256 hash. The backend exposes the frozen review for that ID over HTTPS.
 3. The Primus Core SDK requests an attestation of `$.scoreEvidence` for the registering wallet. The signed context binds the response to the chain, registry, endpoint, verification ID, and score hash. The proxy TLS attestor adds `algorithmType: "proxytls"` to the context.
 4. The publisher checks the signed review against the frozen record and pays Base gas for finalization. The registry checks the binding, calls the official Primus Base verifier, and records the evidence and review commitments. The V1 ABI calls the latter `outcomeHash`.
 
-The proof authenticates what the ThesisStamp HTTPS endpoint disclosed. PULSE calculates the score offchain. New review evidence contains the TradingView URL, PULSE's review text, the score and factor points, the model version, and the cutoff. Original source passages, chart images, and candles stay in the application data path. The receipt contains a public read-only **Verify proof on Base** action and a **Download proof JSON** link. [Primus Core SDK example](https://docs.primuslabs.xyz/enterprise/core-sdk/simpleexample/) · [Official Base verifier](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
+The proof authenticates what the ThesisStamp HTTPS endpoint disclosed. PULSE calculates the score offchain. New review evidence contains the TradingView URL, PULSE's review text, the score and factor points, the model version, and the cutoff. Original source passages, chart images, and candles stay in the application data path. The public receipt automatically checks the signature and commitment on Base and offers a **Download proof JSON** link. [Primus Core SDK example](https://docs.primuslabs.xyz/enterprise/core-sdk/simpleexample/) · [Official Base verifier](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
 
 ## Confirmed Base mainnet example
 
