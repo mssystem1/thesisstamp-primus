@@ -18,12 +18,21 @@ const readJson = async path => JSON.parse(await readFile(path, "utf8"));
 
 async function main() {
   const [mode, input, expectedPath] = process.argv.slice(2);
-  if (!input || !["plan", "proof", "validate-score"].includes(mode) || (mode === "validate-score" && !expectedPath)) {
-    throw new ReviewInputError("Use npm run plan:hash -- <plan.json>, npm run proof:check -- <verification-id>, or npm run validate-score -- <proof.json> <score-expected.json>");
+  if (!input || !["plan", "review", "proof", "validate-score"].includes(mode) || (mode === "validate-score" && !expectedPath)) {
+    throw new ReviewInputError("Use npm run review:hash -- <review.json>, npm run proof:check -- <verification-id>, or npm run validate-score -- <proof.json> <score-expected.json>");
   }
   if (mode === "validate-score") {
     const { scoreEvidence, scoreHash } = validateScoreProof(await readJson(input), await readJson(expectedPath));
     console.log(JSON.stringify({ mode: "offline-validation", signatureVerified: false, scoreHash, scoreEvidence }, null, 2));
+    return;
+  }
+  if (mode === "review") {
+    const evidence = readScoreEvidence({ scoreEvidence: await readJson(input) });
+    if (evidence.version !== 2) throw new ReviewInputError("Use the review JSON from a ThesisStamp preview or receipt");
+    const setupHash = scoreDigest(evidence);
+    console.log(JSON.stringify({
+      chainId: base.id, setupHash, calldata: encodeFunctionData({ abi: registryAbi, functionName: "startVerification", args: [setupHash] }),
+    }, null, 2));
     return;
   }
   if (mode === "plan") {
@@ -62,10 +71,12 @@ async function main() {
   const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new ReviewInputError("The score evidence endpoint did not return a frozen score");
   const scoreEvidence = readScoreEvidence(await response.json());
-  if (scoreEvidence.verificationId !== verificationId || scoreEvidence.setupHash !== setupHash) {
+  const scoreHash = scoreDigest(scoreEvidence);
+  const matchesRegistration = scoreEvidence.version === 2 ? scoreHash === setupHash
+    : scoreEvidence.verificationId === verificationId && scoreEvidence.setupHash === setupHash;
+  if (!matchesRegistration) {
     throw new ReviewInputError("The frozen score does not match the onchain registration");
   }
-  const scoreHash = scoreDigest(scoreEvidence);
   const expected = { owner, registry, endpoint, verificationId, setupHash, scoreHash };
   const context = await chain.readContract({
     address: registry, abi: registryAbi, functionName: "attestationContext", args: [verificationId, scoreHash],

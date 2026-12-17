@@ -1,29 +1,33 @@
 # ThesisStamp for Primus review
 
-ThesisStamp reviews a published trade idea and shows its PULSE Terminal setup rank when the plan matches an eligible strategy. The trader can register the frozen review on Base. Primus zkTLS then authenticates the public score evidence for that registration, and the receipt links to both Base transactions.
+ThesisStamp reviews a published TradingView Idea and returns a 0–100 PULSE setup score. The trader inspects the review JSON and registers its hash through their Base wallet. Primus zkTLS authenticates the frozen review, including its source URL, review text, and score. The public receipt shows the proof and links to both Base transactions.
 
 ## System overview
 
 ```mermaid
 flowchart LR
     Idea["Published trade idea"] --> Review["PULSE review and score"]
-    Review -->|Setup hash| Wallet["Trader wallet"]
+    Review -->|Review JSON hash| Wallet["Trader wallet"]
     Wallet -->|Register on Base| Registry["ThesisStamp registry"]
-    Review -->|Frozen score record| API["Public HTTPS score evidence"]
+    Review -->|Frozen review JSON| API["Public HTTPS score evidence"]
     API -->|Selected scoreEvidence field| Primus["Primus Core SDK and attestor"]
     Registry -->|Receipt owner and proof context| Primus
-    Primus -->|Signed score record| Publisher["ThesisStamp publisher"]
-    Publisher -->|Proof and score hash| Registry
+    Primus -->|Signed review| Publisher["ThesisStamp publisher"]
+    Publisher -->|Proof and review hash| Registry
     Registry -->|Verify attestation| Verifier["Primus Base verifier"]
     Registry --> Receipt["Public receipt and transaction links"]
 ```
 
-1. PULSE calculates the rank before the wallet transaction. The rank measures fit with a Terminal strategy using completed market candles. A separate calibrated comparison can use comparable historical paper outcomes where sufficient evidence exists.
-2. The wallet registers the setup hash and anchors the owner and timestamp. The backend exposes the frozen score for that verification ID over HTTPS.
+1. PULSE calculates the score before the wallet transaction. Missing controls lower the score. Where exact-market history supports a PULSE Terminal match, that match contributes strategy-fit points.
+2. The user inspects the exact review JSON and their wallet pays Base gas to register its Keccak-256 hash. The backend exposes the frozen review for that ID over HTTPS.
 3. The Primus Core SDK requests an attestation of `$.scoreEvidence` for the registering wallet. The signed context binds the response to the chain, registry, endpoint, verification ID, and score hash. The proxy TLS attestor adds `algorithmType: "proxytls"` to the context.
-4. The publisher checks the signed score against the frozen record and submits the finalization call. The registry checks the binding, calls the Primus Base verifier, and records the evidence and score commitments. The V1 ABI calls the score commitment `outcomeHash`.
+4. The publisher checks the signed review against the frozen record and pays Base gas for finalization. The registry checks the binding, calls the official Primus Base verifier, and records the evidence and review commitments. The V1 ABI calls the latter `outcomeHash`.
 
-The proof authenticates what the ThesisStamp endpoint disclosed. PULSE calculates the score offchain. Finalization calldata discloses the signed score record and its proof, including the verification ID, setup hash, score, model version, and evidence cutoff. Original source text, chart images, and raw candle data stay outside that payload. Any subsequent paper tracking is an optional application observation.
+The proof authenticates what the ThesisStamp HTTPS endpoint disclosed. PULSE calculates the score offchain. New review evidence contains the TradingView URL, PULSE's review text, the score and factor points, the model version, and the cutoff. Original source passages, chart images, and candles stay in the application data path. The receipt contains a public read-only **Verify proof on Base** action and a **Download proof JSON** link. [Primus Core SDK example](https://docs.primuslabs.xyz/enterprise/core-sdk/simpleexample/) · [Official Base verifier](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
+
+## Confirmed Base mainnet example
+
+The production review gave a published BTCUSD Idea 15/100. The test wallet registered the review JSON hash. The publisher later submitted the signed review through the active Base registry. The mined payload matches the original review, and the official Primus Base verifier accepted it in a read-only check. [Public receipt](https://www.ai-pulse.tech/thesisstamp/0x37494e862d48cdfa19fa989b2721b69400cedbcefcf49a2211f3c0c651ea9d2c) · [Active registry](https://basescan.org/address/0x5f764a5c0d26a1e5160b07af74bfd4409a845425) · [Registration](https://basescan.org/tx/0x226fed54a44e8ebcaa474f50b08f4888a4ed2c836e2b75ca5289ac619187cf3b) · [Published proof](https://basescan.org/tx/0x292d76abc6e1e45904173af7db5c2d6328dae4973ec6f53d061ea51050f7819b)
 
 ## Review in a browser
 
@@ -45,9 +49,15 @@ Validate a synthetic proof against its expected score evidence locally without a
 npm run validate-score -- fixtures/score-proof.example.json fixtures/score-expected.example.json
 ```
 
+Recompute the wallet commitment from a version 2 review JSON.
+
+```sh
+npm run review:hash -- fixtures/review.example.json
+```
+
 ## Check a real Primus proof on Base
 
-Use a pending ThesisStamp receipt with a registered setup hash and frozen score. Obtain its verification ID from the public receipt or the Base registration event. The synthetic browser demo cannot create that record.
+Use a pending ThesisStamp receipt with a registered review hash. Obtain its verification ID from the public receipt or the Base registration event. The browser walkthrough uses fictional values.
 
 Configure the review process with the values in `.env.example`. Use the App ID and App Secret from a Primus DApp Developer Hub project for the backend Core SDK. The check uses the registry and the public publisher address and does not require a publisher private key. [Primus backend SDK](https://docs.primuslabs.xyz/enterprise/core-sdk/overview/) · [Primus Base verifier](https://docs.primuslabs.xyz/enterprise/onchain-interaction/overview/#base)
 
@@ -63,11 +73,11 @@ Open a proof link from a confirmed public receipt. Check that the finalization t
 
 ### Score evidence endpoint
 
-The registry commits to the normalized HTTPS endpoint without a query string. The request adds `?verificationId=<id>` to `/v1/verify/score-evidence`. The response wraps the frozen record in a top-level `scoreEvidence` property. The Terminal rank uses `version`, `verificationId`, `setupHash`, `status`, `value`, `asOf`, and `modelVersion` with `pulse-terminal-rank-v1`. A calibrated score uses `pulse-verify-calibration-v1` and includes its aggregate return metrics, ranks, and sample sizes. The check validates the record and compares its canonical commitment with the signed response.
+The registry commits to the normalized HTTPS endpoint without a query string. The request adds `?verificationId=<id>` to `/v1/verify/score-evidence`. The response wraps the frozen record in a top-level `scoreEvidence` property. Version 2 contains `version`, `ideaUrl`, `reviewText`, `score`, `factors`, `modelVersion`, and `asOf` in that canonical order. The validator checks every field and matches its compact JSON hash to the wallet's registration. The Core SDK can return the JSON response as a string beneath the selected key, so the validator checks both envelope levels against the same strict schema. Earlier version 1 score fixtures remain reproducible through the offline validator.
 
 ## Historical Base mainnet manifest smoke test
 
-In an earlier infrastructure test, a test wallet registered a setup hash and the Core SDK attested a pinned public manifest. The registry accepted the proof through the official Primus Base verifier. These transactions document the manifest smoke test only. This repository includes no observed production score-proof transaction for this walkthrough.
+In an earlier infrastructure test, a test wallet registered a setup hash and the Core SDK attested a pinned public manifest. The registry accepted it through the official Primus Base verifier. These transactions document the historical manifest exercise.
 
 - [Test registry deployment](https://basescan.org/tx/0x803252b87f5c032a385fe5898aac56693cb95b17438d7cbf80a82b912264a56b)
 - [Wallet-signed setup registration](https://basescan.org/tx/0xbddb8f59a2ce706e0e8216d67ed7a140750c22a132ea34945eca90b733803ef9)

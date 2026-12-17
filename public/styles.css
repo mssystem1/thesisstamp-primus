@@ -62,6 +62,7 @@ h1, h2, p, dl, dd { margin: 0; }
 .check p { margin-top: .4rem; }
 .check details { margin-top: .8rem; }
 .check summary { cursor: pointer; color: #315846; font-weight: 650; }
+.check pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background: #e9efe7; border: 1px solid #c8d2c6; border-radius: .5rem; }
 .evidence { display: grid; gap: .35rem; margin-block: .6rem; }
 .evidence > div { display: grid; grid-template-columns: minmax(8rem, 10rem) 1fr; }
 .evidence dt { color: #435a4e; }

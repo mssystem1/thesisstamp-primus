@@ -8,6 +8,7 @@
     "demo": "node src/demo.mjs",
     "test": "node --test",
     "plan:hash": "node src/cli.mjs plan",
+    "review:hash": "node src/cli.mjs review",
     "proof:check": "node --env-file-if-exists=.env src/cli.mjs proof",
     "validate-score": "node src/cli.mjs validate-score"
   },

@@ -14,7 +14,7 @@ const identity = {
   value: percentile,
   asOf: z.string().datetime({ precision: 3 }),
 };
-const scoreSchema = z.discriminatedUnion("modelVersion", [
+const legacyScore = z.discriminatedUnion("modelVersion", [
   z.object({ ...identity, modelVersion: z.literal("pulse-terminal-rank-v1") }).strict(),
   z.object({
     ...identity,
@@ -28,7 +28,20 @@ const scoreSchema = z.discriminatedUnion("modelVersion", [
     downsideRank: percentile,
   }).strict(),
 ]);
+const points = max => z.number().int().min(0).max(max);
+const reviewScore = z.object({
+  version: z.literal(2),
+  ideaUrl: z.string().max(2_048).regex(/^https:\/\/(?:[a-z]+\.)?tradingview\.com\/chart\/[A-Za-z0-9._!%$+:-]{1,100}\/[A-Za-z0-9]{8}-[^/?#]+\/$/),
+  reviewText: z.string().min(1).max(1_200),
+  score: percentile,
+  factors: z.object({ market: points(5), direction: points(10), entry: points(15), stop: points(25), payoff: points(20), terminal: points(25) }).strict(),
+  modelVersion: z.literal("pulse-setup-v1"),
+  asOf: z.string().datetime({ precision: 3 }),
+}).strict().refine(({ score, factors }) => score === Object.values(factors).reduce((sum, value) => sum + value, 0));
+const scoreSchema = z.union([reviewScore, legacyScore]);
+const scoreBody = z.object({ scoreEvidence: scoreSchema }).strict();
 const envelope = z.object({ scoreEvidence: z.union([z.string(), scoreSchema]) }).strict();
+const stringDisclosure = z.union([scoreSchema, scoreBody.transform(body => body.scoreEvidence)]);
 const selector = { keyName: "scoreEvidence", parseType: "json", parsePath: "$.scoreEvidence" };
 const proofSchema = z.object({
   recipient: address,
@@ -56,7 +69,8 @@ const domain = keccak256(toHex("PULSE_SETUP_VERIFICATION_V1"));
 
 export function readScoreEvidence(value) {
   const { scoreEvidence } = envelope.parse(value);
-  return scoreSchema.parse(typeof scoreEvidence === "string" ? JSON.parse(scoreEvidence) : scoreEvidence);
+  // Proxy TLS can return the whole JSON response body for an object selector.
+  return typeof scoreEvidence === "string" ? stringDisclosure.parse(JSON.parse(scoreEvidence)) : scoreEvidence;
 }
 
 export function scoreDigest(scoreEvidence) {
@@ -84,10 +98,11 @@ export function validateScoreProof(input, expectation) {
   const proof = proofSchema.parse(input);
   const scoreEvidence = readScoreEvidence(JSON.parse(proof.data));
   const scoreHash = scoreDigest(scoreEvidence);
+  const matchesRegistration = scoreEvidence.version === 2 ? scoreHash === expected.setupHash
+    : scoreEvidence.verificationId === expected.verificationId && scoreEvidence.setupHash === expected.setupHash;
   if (proof.recipient.toLowerCase() !== expected.owner.toLowerCase() ||
     proof.request.url !== scoreRequestUrl(expected.endpoint, expected.verificationId) ||
-    proof.additionParams !== scoreContext(expected) || scoreEvidence.verificationId !== expected.verificationId ||
-    scoreEvidence.setupHash !== expected.setupHash || scoreHash !== expected.scoreHash) {
+    proof.additionParams !== scoreContext(expected) || !matchesRegistration || scoreHash !== expected.scoreHash) {
     throw new Error("The score proof does not match the expected recipient, request, registry binding or score commitment");
   }
   return { proof: { ...proof, timestamp: BigInt(proof.timestamp) }, scoreEvidence, scoreHash };

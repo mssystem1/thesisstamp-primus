@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="A synthetic walkthrough of a frozen PULSE setup rank and its Primus score proof on Base.">
+    <meta name="description" content="A synthetic walkthrough of a PULSE trade review and its Primus proof on Base.">
     <title>ThesisStamp · Reviewer demo</title>
     <link rel="stylesheet" href="/styles.css">
   </head>
@@ -15,52 +15,52 @@
       </header>
 
       <section class="intro" aria-labelledby="title">
-        <h1 id="title">From setup rank<br>to public receipt.</h1>
-        <p>Follow a sample trade idea from its PULSE Terminal setup rank through a wallet registration and a Primus proof. All values and statuses below are synthetic.</p>
+        <h1 id="title">From trade idea<br>to public receipt.</h1>
+        <p>Follow a sample TradingView Idea through a PULSE score, Base wallet approval, and Primus zkTLS proof. The example uses synthetic values.</p>
       </section>
 
       <section class="plan" aria-labelledby="plan-title">
         <header>
-          <h2 id="plan-title">BTC / USDT</h2>
-          <p>Sample spot idea · Long · 1 hour</p>
-          <p class="rank"><strong>84</strong> / 100 · PULSE Terminal setup rank</p>
+          <h2 id="plan-title">ETH / USD</h2>
+          <p>Sample spot idea · Short · 1 hour</p>
+          <p class="rank"><strong>15</strong> / 100 · PULSE setup score</p>
         </header>
         <dl>
-          <div><dt>Entry</dt><dd>60,000</dd></div>
-          <div><dt>Stop</dt><dd>59,000</dd></div>
-          <div><dt>Target</dt><dd>62,000</dd></div>
+          <div><dt>Entry</dt><dd>Unconfirmed</dd></div>
+          <div><dt>Stop</dt><dd>Unconfirmed</dd></div>
+          <div><dt>Target</dt><dd>Unconfirmed</dd></div>
         </dl>
       </section>
 
       <ol class="stages" aria-label="Receipt stages">
         <li>
-          <h2>Review the setup rank</h2>
-          <p>PULSE compares the published plan with an eligible Terminal strategy using completed market candles. The rank is available before the wallet action.</p>
+          <h2>Review the setup score</h2>
+          <p>PULSE scores the available evidence. This short Idea gets points for market and direction. Missing controls leave planned reward and risk undetermined.</p>
         </li>
         <li>
           <h2>Register the review on Base</h2>
-          <p>The trader signs a transaction that commits to the reviewed setup. Base records the setup hash, wallet owner, and registration time.</p>
+          <p>The trader opens the review JSON and pays gas for a Base transaction that records its hash, the connected wallet, and the time.</p>
         </li>
         <li>
-          <h2>Verify the frozen score</h2>
-          <p>The backend requests a Primus proof of the public score record. The registry verifies the attestation, and the receipt links to the confirmed Base proof.</p>
+          <h2>Verify the frozen review</h2>
+          <p>The publisher submits the Primus proof to the registry. Open a live receipt to inspect the signed proof and check it against the official verifier on Base.</p>
         </li>
       </ol>
 
       <section class="check" aria-labelledby="check-title">
-        <h2 id="check-title">Inspect the score disclosure</h2>
-        <p>Primus attests the frozen rank, its model version and cutoff, and the identifiers that bind it to the Base registration.</p>
+        <h2 id="check-title">Inspect the review JSON</h2>
+        <p>Primus attests the same review text, source link, and score that the wallet approved.</p>
         <details>
-          <summary>Show example score evidence</summary>
-          <dl class="evidence">
-            <div><dt>Schema version</dt><dd>1</dd></div>
-            <div><dt>Verification ID</dt><dd>Synthetic receipt</dd></div>
-            <div><dt>Setup hash</dt><dd>Synthetic commitment</dd></div>
-            <div><dt>Status</dt><dd>Scored</dd></div>
-            <div><dt>Value</dt><dd>84 / 100</dd></div>
-            <div><dt>Model version</dt><dd>pulse-terminal-rank-v1</dd></div>
-            <div><dt>Evidence cutoff</dt><dd><time datetime="2026-12-01T00:00:00.000Z">1 Dec 2026, 00:00 UTC</time></dd></div>
-          </dl>
+          <summary>View example review JSON</summary>
+          <pre tabindex="0"><code>{
+  "version": 2,
+  "ideaUrl": "https://www.tradingview.com/chart/ETHUSD/AbCdEf12-Synthetic-Review/",
+  "reviewText": "The sample Idea specifies an ETHUSD short. Entry and protective stop are unconfirmed. Planned reward relative to initial risk is undetermined.",
+  "score": 15,
+  "factors": { "market": 5, "direction": 10, "entry": 0, "stop": 0, "payoff": 0, "terminal": 0 },
+  "modelVersion": "pulse-setup-v1",
+  "asOf": "2026-12-01T00:00:00.000Z"
+}</code></pre>
         </details>
         <p><a href="https://github.com/mssystem1/thesisstamp-primus#inspect-a-base-score-proof">Open the technical review guide</a></p>
       </section>

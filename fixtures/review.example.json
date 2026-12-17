@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "ideaUrl": "https://www.tradingview.com/chart/ETHUSD/AbCdEf12-Synthetic-Review/",
+  "reviewText": "The sample Idea specifies an ETHUSD short. Entry and protective stop are unconfirmed. Planned reward relative to initial risk is undetermined.",
+  "score": 15,
+  "factors": { "market": 5, "direction": 10, "entry": 0, "stop": 0, "payoff": 0, "terminal": 0 },
+  "modelVersion": "pulse-setup-v1",
+  "asOf": "2026-12-01T00:00:00.000Z"
+}

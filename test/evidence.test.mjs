@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { encodeFunctionData, keccak256, toFunctionSelector, toHex } from "viem";
 import { evaluatePaperObservation, marketSnapshot } from "../src/market.mjs";
-import { attestScore, scoreDigest, validateScoreProof } from "../src/primus.mjs";
+import { attestScore, scoreContext, scoreDigest, validateScoreProof } from "../src/primus.mjs";
 import { registryAbi } from "../src/registry.mjs";
 
 const market = { venue: "EXAMPLE", symbol: "ETHUSD", instrumentType: "spot", timeframe: "1H" };
@@ -67,6 +67,36 @@ test("offline validation normalizes score key order and SDK string disclosures",
     returnRank: 76, downsideRank: 69,
   };
   assert.equal(scoreDigest(calibrated), keccak256(toHex(JSON.stringify(calibrated))));
+});
+
+test("offline validation accepts one strict response body inside the SDK string disclosure", () => {
+  const data = JSON.stringify({ scoreEvidence: JSON.stringify({ scoreEvidence }, null, 2) + "\n" });
+  assert.equal(validateScoreProof({ ...syntheticProof, data }, expected).scoreHash, expected.scoreHash);
+
+  for (const body of [
+    { scoreEvidence, bars: [100] },
+    { scoreEvidence: { ...scoreEvidence, bars: [100] } },
+    { scoreEvidence: { scoreEvidence } },
+    { scoreEvidence: JSON.stringify(scoreEvidence) },
+  ]) {
+    const data = JSON.stringify({ scoreEvidence: JSON.stringify(body) });
+    assert.throws(() => validateScoreProof({ ...syntheticProof, data }, expected));
+  }
+});
+
+test("a version 2 proof commits to the complete review shown before registration", async () => {
+  const scoreEvidence = JSON.parse(await readFile(new URL("../fixtures/review.example.json", import.meta.url), "utf8"));
+  const setupHash = scoreDigest(scoreEvidence);
+  const registration = { ...expected, setupHash, scoreHash: setupHash };
+  const proof = {
+    ...syntheticProof, additionParams: scoreContext(registration),
+    data: JSON.stringify({ scoreEvidence: JSON.stringify({ scoreEvidence }) }),
+  };
+  assert.deepEqual(validateScoreProof(proof, registration).scoreEvidence, scoreEvidence);
+  assert.throws(() => validateScoreProof(proof, { ...registration, setupHash: expected.setupHash }));
+  assert.throws(() => validateScoreProof({
+    ...proof, data: JSON.stringify({ scoreEvidence: { ...scoreEvidence, reviewText: "Changed after wallet approval" } }),
+  }, registration));
 });
 
 test("offline validation rejects raw data, changed scores and mismatched receipt bindings", () => {
